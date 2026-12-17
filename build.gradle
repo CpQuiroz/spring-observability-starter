@@ -1,0 +1,130 @@
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+    withSourcesJar()
+}
+
+repositories {
+    mavenCentral()
+}
+
+// @ObservedField resuelve SpEL sobre los nombres de los argumentos (#request): requiere -parameters.
+tasks.withType(JavaCompile).configureEach {
+    options.compilerArgs << '-parameters'
+    options.encoding = 'UTF-8'
+}
+
+// Disciplina de source sets de test:
+//   test     -> unitarios, sin framework.
+//   testInt  -> levantan la app con Spring Boot Test.
+sourceSets {
+    testInt {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+
+configurations {
+    testIntImplementation.extendsFrom testImplementation, compileOnly
+    testIntRuntimeOnly.extendsFrom testRuntimeOnly, runtimeOnly
+}
+
+def bomSpringBoot = 'org.springframework.boot:spring-boot-dependencies:3.5.7'
+def bomSpringCloud = 'org.springframework.cloud:spring-cloud-dependencies:2025.0.3'
+
+dependencies {
+    // BOMs de Spring Boot y Spring Cloud. Gradle elige la version mas alta en conflicto, asi
+    // que el BOM de OpenTelemetry de abajo (1.55.0) gana al de Spring Boot.
+    api platform(bomSpringBoot)
+    api platform(bomSpringCloud)
+    compileOnly platform(bomSpringBoot)
+    compileOnly platform(bomSpringCloud)
+    annotationProcessor platform(bomSpringBoot)
+    testRuntimeOnly platform(bomSpringBoot)
+
+    // BOM de OpenTelemetry, propagado a los consumers (api, no implementation).
+    //
+    // El appender de logs que trae este starter es un artefacto de instrumentacion
+    // (io.opentelemetry.instrumentation) cuya version esta atada a una version concreta del
+    // api/sdk de OpenTelemetry, y arrastra ademas el api-incubator en su linea alpha. El BOM
+    // de Spring Boot gestiona el api y el sdk pero no el incubator, asi que sin este BOM las
+    // dos mitades pueden resolver versiones distintas: el incubator declara metodos que el
+    // sdk mas antiguo no implementa y el proceso revienta con AbstractMethodError al emitir
+    // el primer log de error — en runtime, no al compilar.
+    //
+    // Declararlo aqui alinea las tres partes para cualquier consumer, sin configuracion
+    // adicional.
+    api platform('io.opentelemetry:opentelemetry-bom:1.55.0')
+
+    // API: lo que el consumer usa en su codigo o compone activamente.
+    api 'org.springframework.boot:spring-boot-starter'
+    api 'org.springframework.boot:spring-boot-starter-aop'
+    api 'org.springframework.boot:spring-boot-autoconfigure'
+    api 'io.micrometer:micrometer-tracing-bridge-otel'
+    api 'io.micrometer:context-propagation'
+
+    // Runtime: exporters y appenders que se cargan por SPI si estan en el classpath.
+    // No los expone la API — el consumer que no exporta a OTLP puede excluirlos.
+    runtimeOnly 'org.springframework.boot:spring-boot-starter-actuator'
+    runtimeOnly 'io.micrometer:micrometer-registry-otlp'
+    runtimeOnly 'io.opentelemetry:opentelemetry-exporter-otlp'
+    runtimeOnly 'io.opentelemetry.instrumentation:opentelemetry-logback-appender-1.0:2.21.0-alpha'
+
+    // El autoconfig que instala el OpenTelemetryAppender referencia la clase del appender;
+    // en el consumer la dependencia llega como runtimeOnly y el ConditionalOnClass la protege.
+    compileOnly 'io.opentelemetry.instrumentation:opentelemetry-logback-appender-1.0:2.21.0-alpha'
+
+    // El codigo web es opcional: un consumidor batch no debe convertirse en aplicacion servlet.
+    compileOnly 'org.springframework.boot:spring-boot-starter-web'
+    compileOnly 'org.springframework.cloud:spring-cloud-starter-openfeign'
+    compileOnly 'org.springframework.boot:spring-boot-configuration-processor'
+    annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'
+
+    // Actuator es runtime para el consumer, pero compile para el starter: la autoconfig de
+    // metricas usa MeterRegistry y MeterRegistryCustomizer. Con ConditionalOnClass sobre ambas,
+    // si el consumer excluye actuator la autoconfig no se activa.
+    compileOnly 'org.springframework.boot:spring-boot-starter-actuator'
+
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'org.springframework.boot:spring-boot-starter-web'
+    testImplementation 'org.springframework.boot:spring-boot-starter-actuator'
+    testImplementation 'org.springframework.cloud:spring-cloud-starter-openfeign'
+    testImplementation 'org.springframework.boot:spring-boot-starter-aop'
+    testImplementation 'io.micrometer:micrometer-registry-otlp'
+    testImplementation 'io.opentelemetry:opentelemetry-exporter-otlp'
+    testImplementation 'io.opentelemetry.instrumentation:opentelemetry-logback-appender-1.0:2.21.0-alpha'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.withType(Test).configureEach {
+    useJUnitPlatform {
+        // CollectorE2eTest necesita Podman y un Collector real.
+        excludeTags 'e2e'
+    }
+}
+
+tasks.register('testInt', Test) {
+    description = 'Tests de integracion con Spring Boot Test.'
+    group = 'verification'
+    testClassesDirs = sourceSets.testInt.output.classesDirs
+    classpath = sourceSets.testInt.runtimeClasspath
+    shouldRunAfter tasks.named('test')
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('testInt')
+}
+
+publishing {
+    publications {
+        mavenJava(MavenPublication) {
+            from components.java
+        }
+    }
+}

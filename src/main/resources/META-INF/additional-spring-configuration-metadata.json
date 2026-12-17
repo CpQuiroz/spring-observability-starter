@@ -1,0 +1,99 @@
+{
+  "properties": [
+    {
+      "name": "plataforma.observabilidad.aspecto.habilitado",
+      "type": "java.lang.Boolean",
+      "description": "Activa el aspecto @ObservedProcess y el motor de mascara. Desactivar apaga toda la instrumentacion AOP del starter.",
+      "defaultValue": true
+    },
+    {
+      "name": "plataforma.observabilidad.aspecto.log-start-habilitado",
+      "type": "java.lang.Boolean",
+      "description": "Emite observed-process-start globalmente. Cada @ObservedProcess puede sobreescribirlo en ambas direcciones con logStart = ON/OFF. Los logs de fin y error se controlan solo por anotacion (logEnd/logError).",
+      "defaultValue": true
+    },
+    {
+      "name": "plataforma.observabilidad.aspecto.validar-interceptables",
+      "type": "java.lang.String",
+      "description": "Reaccion ante @ObservedProcess sobre metodos que Spring AOP no intercepta (privados, static, final): warn emite un WARN al arrancar, fail aborta el arranque, off desactiva la validacion.",
+      "defaultValue": "warn"
+    },
+    {
+      "name": "plataforma.observabilidad.aspecto.mascara.reemplazo",
+      "type": "java.lang.String",
+      "description": "String que reemplaza los valores enmascarados por el motor de mascara. Default: *****",
+      "defaultValue": "*****"
+    },
+    {
+      "name": "plataforma.observabilidad.aspecto.mascara.warn-ausente",
+      "type": "java.lang.Boolean",
+      "description": "Emite WARN al arrancar si no hay bundles activados ni patrones-adicionales. Desactivar en servicios que conscientemente no aplican masking.",
+      "defaultValue": true
+    },
+    {
+      "name": "plataforma.observabilidad.aspecto.mascara.bundles.rut-chileno",
+      "type": "java.lang.Boolean",
+      "description": "Activa el bundle de masking para RUT chileno (formato N.NNN.NNN-D o NNNNNNNN-D con digito verificador).",
+      "defaultValue": false
+    },
+    {
+      "name": "plataforma.observabilidad.aspecto.mascara.bundles.telefono-chileno",
+      "type": "java.lang.Boolean",
+      "description": "Activa el bundle de masking para telefono chileno: moviles con o sin prefijo +56; fijos solo con prefijo +56 (un numero de 8-9 digitos pelado no matchea, colisiona con folios).",
+      "defaultValue": false
+    },
+    {
+      "name": "plataforma.observabilidad.aspecto.mascara.bundles.email",
+      "type": "java.lang.Boolean",
+      "description": "Activa el bundle de masking para email en formato generico.",
+      "defaultValue": false
+    },
+    {
+      "name": "plataforma.observabilidad.aspecto.mascara.bundles.tarjeta-credito",
+      "type": "java.lang.Boolean",
+      "description": "Activa el bundle de masking para tarjeta de credito o debito con prefijo de emisor conocido (Visa/Mastercard/Amex/Discover), 15-19 digitos con o sin espacios/guiones.",
+      "defaultValue": false
+    },
+    {
+      "name": "plataforma.observabilidad.metricas.cardinalidad.modo",
+      "type": "java.lang.String",
+      "description": "Guardrail de cardinalidad: sanitizar remueve los tags cuyo nombre delata un identificador y deja pasar la metrica; warn solo advierte sin tocar nada; off desactiva el guardrail.",
+      "defaultValue": "sanitizar"
+    },
+    {
+      "name": "plataforma.observabilidad.metricas.cardinalidad.fragmentos-prohibidos",
+      "type": "java.util.List<java.lang.String>",
+      "description": "Reemplaza la lista default de fragmentos de nombre que delatan un identificador (correlacion, rut, uuid, nombrearchivo, etc). La comparacion ignora mayusculas, guiones, puntos y underscores. Vacia usa la lista del starter."
+    },
+    {
+      "name": "plataforma.observabilidad.metricas.cardinalidad.max-metricas",
+      "type": "java.lang.Integer",
+      "description": "Tope de metricas distintas que el proceso puede registrar. Superado el tope las nuevas se descartan, preservando la memoria del proceso. -1 desactiva el tope.",
+      "defaultValue": -1
+    },
+    {
+      "name": "plataforma.observabilidad.propagacion.feign-habilitada",
+      "type": "java.lang.Boolean",
+      "description": "Registra el RequestInterceptor de OpenFeign que agrega las cabeceras propagables del catalogo a cada llamada saliente.",
+      "defaultValue": true
+    },
+    {
+      "name": "plataforma.observabilidad.propagacion.mensajeria-habilitada",
+      "type": "java.lang.Boolean",
+      "description": "Registra PropagadorPlataformaTextMap y PropagadorMensajeriaObservabilidad para productores y consumidores de mensajeria.",
+      "defaultValue": true
+    },
+    {
+      "name": "plataforma.observabilidad.http.contexto-habilitado",
+      "type": "java.lang.Boolean",
+      "description": "Registra el filtro que traslada las cabeceras del catálogo del request al MDC.",
+      "defaultValue": true
+    },
+    {
+      "name": "plataforma.observabilidad.http.error-attributes-habilitado",
+      "type": "java.lang.Boolean",
+      "description": "Registra un ErrorAttributes que enriquece las respuestas de error de Spring Boot con traceId, spanId y las cabeceras propagables del catalogo.",
+      "defaultValue": true
+    }
+  ]
+}

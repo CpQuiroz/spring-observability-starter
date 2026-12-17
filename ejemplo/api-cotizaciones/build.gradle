@@ -1,0 +1,7 @@
+dependencies {
+    // Cliente HTTP saliente. El starter aporta el RequestInterceptor que propaga las
+    // cabeceras del catalogo (X-CORRELACION-ID, X-ID-EVENTO) y el trace context W3C
+    // (traceparent), asi que la traza cruza el salto entre servicios sin dependencias
+    // adicionales ni codigo aqui.
+    implementation 'org.springframework.cloud:spring-cloud-starter-openfeign'
+}

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Fragmento reutilizable que registra un ConsoleAppender con formato humano legible para
+    kubectl logs, podman logs y desarrollo local.
+
+    Politica async: el appender publico PLATAFORMA_CONSOLE_HUMANA es un AsyncAppender que envuelve
+    al ConsoleAppender crudo (PLATAFORMA_CONSOLE_HUMANA_SYNC). Consistente con la politica de
+    todos los appenders del starter.
+
+    Colores ANSI: el pattern usa marcadores %color. Se activan segun
+    spring.output.ansi.enabled del consumer:
+      - always: color siempre (util en dev laptop).
+      - detect (default): color solo si stdout es un TTY (kubectl logs = pipe = sin color).
+      - never: sin color, texto plano.
+-->
+<included>
+    <!--
+        %kvp imprime los keyValuePairs de la API fluida de SLF4J (los campos que emite el
+        handler de @ObservedProcess: operation, durationMs, errorType, campos @ObservedField).
+        Sin el, la consola mostraria "observed-process-end" pelado, sin los datos.
+    -->
+    <appender name="PLATAFORMA_CONSOLE_HUMANA_SYNC" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%d{HH:mm:ss.SSS} %clr(%-5level) [%X{X-CORRELACION-ID:-}] %clr(%logger{36}){cyan} - %msg %kvp%n%throwable</pattern>
+        </encoder>
+    </appender>
+
+    <appender name="PLATAFORMA_CONSOLE_HUMANA" class="ch.qos.logback.classic.AsyncAppender">
+        <queueSize>8192</queueSize>
+        <discardingThreshold>0</discardingThreshold>
+        <neverBlock>false</neverBlock>
+        <includeCallerData>false</includeCallerData>
+        <appender-ref ref="PLATAFORMA_CONSOLE_HUMANA_SYNC"/>
+    </appender>
+</included>

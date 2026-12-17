@@ -1,0 +1,41 @@
+spring:
+  application:
+    name: api-cotizaciones
+  # El perfil es el ambiente. En 'local' el starter emite solo consola humana; aqui usamos
+  # 'dev' para que ademas exporte por OTLP al visor, que es lo que hace un ambiente desplegado.
+  profiles:
+    active: dev
+
+server:
+  port: 8080
+
+management:
+  otlp:
+    tracing:
+      endpoint: http://localhost:8090/v1/traces
+    logging:
+      endpoint: http://localhost:8090/v1/logs
+      export:
+        enabled: true
+    metrics:
+      export:
+        url: http://localhost:8090/v1/metrics
+        # Ventana corta para que el ejemplo muestre metricas en segundos y no en minutos.
+        step: 5s
+  opentelemetry:
+    resource-attributes:
+      service.version: 1.0.0
+
+plataforma:
+  observabilidad:
+    aspecto:
+      mascara:
+        bundles:
+          # Con el bundle activo, cualquier RUT que aparezca en un campo observado se
+          # enmascara aunque nadie lo haya anotado.
+          rut-chileno: true
+
+logging:
+  level:
+    io.github.cpquiroz.ejemplo: INFO
+

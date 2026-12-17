@@ -1,0 +1,19 @@
+spring:
+  application:
+    name: visor
+  thymeleaf:
+    cache: false
+
+server:
+  port: 8090
+
+ejemplo:
+  api-cotizaciones:
+    url: http://localhost:8080
+
+logging:
+  level:
+    io.github.cpquiroz.ejemplo.visor: INFO
+    # El visor recibe telemetria constantemente; su propio log se mantiene callado para no
+    # competir con lo que se esta mostrando.
+    org.springframework.web: WARN

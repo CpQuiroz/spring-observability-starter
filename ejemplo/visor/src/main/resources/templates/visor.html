@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <title>Observabilidad — ejemplo</title>
+  <style>
+    :root {
+      --fondo: #10131a;
+      --panel: #171b24;
+      --panel-alto: #1e2430;
+      --borde: #2b3342;
+      --texto: #e6e9ef;
+      --tenue: #98a2b3;
+      --acento: #4da3ff;
+      --api: #4da3ff;
+      --srv: #22c55e;
+      --warn: #f59e0b;
+      --error: #ef4444;
+      --mono: ui-monospace, "Cascadia Code", "Consolas", monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 24px;
+      background: var(--fondo); color: var(--texto);
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      line-height: 1.5;
+    }
+    h1 { font-size: 22px; margin: 0 0 4px; }
+    h2 { font-size: 15px; margin: 0 0 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--tenue); }
+    .sub { color: var(--tenue); margin: 0 0 20px; max-width: 90ch; }
+    .sub strong { color: var(--texto); }
+    .panel {
+      background: var(--panel); border: 1px solid var(--borde);
+      border-radius: 10px; padding: 18px; margin-bottom: 18px;
+    }
+    button {
+      background: var(--panel-alto); color: var(--texto);
+      border: 1px solid var(--borde); border-radius: 8px;
+      padding: 9px 14px; font-size: 14px; cursor: pointer; font-weight: 500;
+    }
+    button:hover { border-color: var(--acento); color: var(--acento); }
+    button.activo { border-color: var(--acento); box-shadow: 0 0 0 1px var(--acento); }
+    .botonera { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .explicacion {
+      margin-top: 14px; padding: 12px 14px; border-left: 3px solid var(--acento);
+      background: var(--panel-alto); border-radius: 0 8px 8px 0; color: var(--tenue);
+      min-height: 44px;
+    }
+    .vacio { color: var(--tenue); font-style: italic; padding: 8px 0; }
+    .traza { border: 1px solid var(--borde); border-radius: 8px; padding: 14px; margin-bottom: 14px; }
+    .traza.error { border-color: #7f1d1d; }
+    .traza-cab { display: flex; gap: 16px; flex-wrap: wrap; align-items: baseline; margin-bottom: 12px; }
+    .id { font-family: var(--mono); font-size: 12px; color: var(--acento); }
+    .chip {
+      font-size: 11px; padding: 2px 8px; border-radius: 20px;
+      border: 1px solid var(--borde); color: var(--tenue);
+    }
+    .chip.api { border-color: var(--api); color: var(--api); }
+    .chip.srv { border-color: var(--srv); color: var(--srv); }
+    .fila-span { display: grid; grid-template-columns: 260px 1fr 70px; gap: 12px; align-items: center; margin-bottom: 5px; }
+    .nombre-span { font-family: var(--mono); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .nombre-span.hijo { padding-left: 16px; }
+    .pista { position: relative; height: 22px; background: var(--panel-alto); border-radius: 4px; }
+    .barra { position: absolute; top: 0; height: 22px; border-radius: 4px; opacity: .9; }
+    .barra.api { background: var(--api); }
+    .barra.srv { background: var(--srv); }
+    .barra.err { background: var(--error); }
+    .ms { font-family: var(--mono); font-size: 12px; color: var(--tenue); text-align: right; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th { text-align: left; color: var(--tenue); font-weight: 500; padding: 6px 8px; border-bottom: 1px solid var(--borde); }
+    td { padding: 6px 8px; border-bottom: 1px solid #232a36; vertical-align: top; }
+    td.mono, th.mono { font-family: var(--mono); font-size: 11.5px; }
+    .sev { font-weight: 600; }
+    .sev.WARN { color: var(--warn); }
+    .sev.ERROR { color: var(--error); }
+    .sev.INFO { color: var(--tenue); }
+    .kv { color: var(--tenue); font-family: var(--mono); font-size: 11px; }
+    .kv b { color: var(--texto); font-weight: 500; }
+    .destacado { color: var(--acento); }
+    .mascarado { color: var(--warn); }
+    .nota { font-size: 12px; color: var(--tenue); margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--borde); }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    @media (max-width: 1100px) { .grid2 { grid-template-columns: 1fr; } }
+    .estado-con { font-size: 12px; color: var(--srv); }
+    .estado-des { font-size: 12px; color: var(--error); }
+  </style>
+</head>
+<body>
+
+<h1>Esto es lo que verías en la herramienta de observabilidad</h1>
+<p class="sub">
+  Dos servicios reales instrumentados con <strong>platform-observability-starter</strong>:
+  <span class="chip api">api-cotizaciones</span> recibe una solicitud y llama a
+  <span class="chip srv">srv-procesos</span> por OpenFeign. Ambos exportan trazas, métricas y
+  logs por <strong>OTLP</strong> a este visor, que hace de OpenTelemetry Collector de juguete.
+  En producción el destino sería el Collector de la plataforma y esta pantalla sería Cloud
+  Trace o Grafana — <strong>los datos son exactamente los mismos</strong>.
+</p>
+
+<div class="panel">
+  <h2>Dispara un escenario</h2>
+  <div class="botonera">
+    <button th:each="e : ${escenarios}"
+            th:text="${e.titulo()}"
+            th:attr="data-clave=${e.clave()}, data-explicacion=${e.explicacion()}"
+            class="escenario">Escenario</button>
+    <span style="flex:1"></span>
+    <span id="conexion" class="estado-des">conectando…</span>
+    <button id="limpiar">Limpiar</button>
+  </div>
+  <div class="explicacion" id="explicacion">
+    Cada botón dispara una llamada real entre los dos servicios. La página se actualiza sola
+    por Server-Sent Events: no hay que refrescar.
+  </div>
+</div>
+
+<div class="panel">
+  <h2>Trazas · el recorrido de la transacción</h2>
+  <div id="trazas"><p class="vacio">Sin trazas todavía. Dispara un escenario.</p></div>
+  <p class="nota">
+    Cada barra es un <em>span</em>. El de <span class="chip srv">srv-procesos</span> está
+    anidado dentro del de <span class="chip api">api-cotizaciones</span> porque el
+    <code>traceparent</code> W3C viajó en la llamada Feign — sin una línea de código para eso.
+    El ancho es tiempo: ahí se ve dónde se fue.
+  </p>
+</div>
+
+<div class="grid2">
+  <div class="panel">
+    <h2>Logs · qué pasó en esa transacción</h2>
+    <div id="logs"><p class="vacio">Sin logs todavía.</p></div>
+    <p class="nota">
+      Fíjate que los logs de <strong>ambos servicios</strong> comparten
+      <code>traceId</code> y <code>X-CORRELACION-ID</code>. Ninguno de los dos servicios los
+      escribe a mano: viajan en el MDC y el appender los adjunta.
+    </p>
+  </div>
+
+  <div class="panel">
+    <h2>Métricas · el agregado</h2>
+    <div id="metricas"><p class="vacio">Sin métricas todavía (se exportan cada 5 s).</p></div>
+    <p class="nota">
+      Cada combinación de tags es una <strong>serie temporal</strong> distinta. Por eso
+      <code>institucion</code> puede ser tag (3 valores posibles) y <code>folio</code> no
+      (infinitos). El guardrail del starter remueve los tags que parecen identificadores.
+    </p>
+  </div>
+</div>
+
+<script>
+  const $ = (sel) => document.querySelector(sel);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => (
+    {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const claseServicio = (s) => (s || '').startsWith('api') ? 'api' : 'srv';
+
+  document.querySelectorAll('button.escenario').forEach(boton => {
+    boton.addEventListener('click', async () => {
+      document.querySelectorAll('button.escenario').forEach(b => b.classList.remove('activo'));
+      boton.classList.add('activo');
+      $('#explicacion').textContent = boton.dataset.explicacion;
+      await fetch('/disparar/' + boton.dataset.clave, {method: 'POST'});
+    });
+  });
+
+  $('#limpiar').addEventListener('click', async () => {
+    await fetch('/limpiar', {method: 'POST'});
+  });
+
+  function pintarTrazas(trazas) {
+    if (!trazas.length) {
+      $('#trazas').innerHTML = '<p class="vacio">Sin trazas todavía. Dispara un escenario.</p>';
+      return;
+    }
+    $('#trazas').innerHTML = trazas.map(t => `
+      <div class="traza ${t.conError ? 'error' : ''}">
+        <div class="traza-cab">
+          <span class="id">traceId ${esc(t.traceId)}</span>
+          ${t.correlacion ? `<span class="id">${esc(t.correlacion)}</span>` : ''}
+          ${t.servicios.map(s => `<span class="chip ${claseServicio(s)}">${esc(s)}</span>`).join('')}
+          <span class="ms">${t.duracionTotalMs} ms total</span>
+        </div>
+        ${t.spans.map(s => `
+          <div class="fila-span">
+            <div class="nombre-span ${s.esRaiz ? '' : 'hijo'}" title="${esc(s.servicio)} · ${esc(s.nombre)}">
+              ${s.esRaiz ? '' : '└ '}${esc(s.nombre)}
+            </div>
+            <div class="pista">
+              <div class="barra ${s.conError ? 'err' : claseServicio(s.servicio)}"
+                   style="left:${s.izquierda}%; width:${s.ancho}%"
+                   title="${esc(s.servicio)} — inicia en +${s.offsetMs} ms"></div>
+            </div>
+            <div class="ms">${s.duracionMs} ms</div>
+          </div>`).join('')}
+      </div>`).join('');
+  }
+
+  function pintarLogs(trazas) {
+    const filas = [];
+    trazas.forEach(t => t.logs.forEach(l => filas.push({t, l})));
+    if (!filas.length) {
+      $('#logs').innerHTML = '<p class="vacio">Sin logs todavía.</p>';
+      return;
+    }
+    $('#logs').innerHTML = `
+      <table>
+        <thead><tr><th>Severidad</th><th>Servicio</th><th>Mensaje</th><th class="mono">traceId</th></tr></thead>
+        <tbody>
+        ${filas.slice(-40).reverse().map(({t, l}) => {
+          const campos = Object.entries(l.atributos || {})
+            .filter(([k]) => !k.startsWith('code.') && k !== 'thread.name' && k !== 'thread.id')
+            .map(([k, v]) => {
+              const oculto = String(v).includes('*****');
+              return `<b>${esc(k)}</b>=<span class="${oculto ? 'mascarado' : ''}">${esc(v)}</span>`;
+            }).join('  ');
+          return `<tr>
+            <td class="sev ${esc(l.severidad)}">${esc(l.severidad)}</td>
+            <td><span class="chip ${claseServicio(l.servicio)}">${esc(l.servicio)}</span></td>
+            <td>${esc(l.mensaje)}<div class="kv">${campos}</div></td>
+            <td class="mono destacado">${esc((l.traceId || '').slice(0, 12))}…</td>
+          </tr>`;
+        }).join('')}
+        </tbody>
+      </table>`;
+  }
+
+  function pintarMetricas(metricas) {
+    const propias = metricas.filter(m => m.nombre.startsWith('plataforma.'));
+    const lista = propias.length ? propias : metricas.slice(0, 12);
+    if (!lista.length) {
+      $('#metricas').innerHTML = '<p class="vacio">Sin métricas todavía (se exportan cada 5 s).</p>';
+      return;
+    }
+    $('#metricas').innerHTML = `
+      <table>
+        <thead><tr><th>Métrica</th><th>Tags (= una serie cada uno)</th><th class="ms">Valor</th></tr></thead>
+        <tbody>
+        ${lista.map(m => `
+          <tr>
+            <td class="mono">${esc(m.nombre)}<div class="kv">${esc(m.tipo)} · ${esc(m.servicio)}</div></td>
+            <td class="kv">${Object.entries(m.tags || {})
+                .map(([k, v]) => `<b>${esc(k)}</b>=${esc(v)}`).join('  ') || '—'}</td>
+            <td class="ms">${Number(m.valor).toFixed(0)}</td>
+          </tr>`).join('')}
+        </tbody>
+      </table>`;
+  }
+
+  async function refrescar() {
+    const datos = await (await fetch('/estado')).json();
+    pintarTrazas(datos.trazas);
+    pintarLogs(datos.trazas);
+    pintarMetricas(datos.metricas);
+  }
+
+  const fuente = new EventSource('/eventos');
+  fuente.addEventListener('conectado', () => {
+    $('#conexion').textContent = '● en vivo';
+    $('#conexion').className = 'estado-con';
+    refrescar();
+  });
+  fuente.addEventListener('cambio', refrescar);
+  fuente.onerror = () => {
+    $('#conexion').textContent = '● sin conexión';
+    $('#conexion').className = 'estado-des';
+  };
+</script>
+
+</body>
+</html>

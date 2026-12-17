@@ -1,0 +1,40 @@
+spring:
+  application:
+    name: srv-procesos
+  profiles:
+    active: dev
+
+server:
+  port: 8081
+
+management:
+  otlp:
+    tracing:
+      endpoint: http://localhost:8090/v1/traces
+    logging:
+      endpoint: http://localhost:8090/v1/logs
+      export:
+        enabled: true
+    metrics:
+      export:
+        url: http://localhost:8090/v1/metrics
+        step: 5s
+  opentelemetry:
+    resource-attributes:
+      service.version: 2.4.1
+
+plataforma:
+  observabilidad:
+    aspecto:
+      mascara:
+        bundles:
+          rut-chileno: true
+    metricas:
+      cardinalidad:
+        # Default del starter, explicito aqui para que el ejemplo del guardrail se lea:
+        # sanitizar remueve el tag con nombre de identificador y avisa una vez.
+        modo: sanitizar
+
+logging:
+  level:
+    io.github.cpquiroz.ejemplo: INFO

@@ -1,0 +1,34 @@
+// Ejemplo didactico del starter de observabilidad. Es un build independiente: el
+// settings.gradle del starter NO lo incluye, asi que no contamina su compilacion ni su
+// publicacion.
+//
+// includeBuild('..') hace que la dependencia al starter se resuelva contra el codigo fuente
+// del repo padre en vez de contra un artefacto publicado: al tocar el starter, el ejemplo
+// refleja el cambio sin publicar nada.
+//
+// Arranque:
+//   cd ejemplo
+//   gradle levantarEjemplo      (o bootRun en cada modulo, en tres terminales)
+//   navegador -> http://localhost:8090
+
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+
+dependencyResolutionManagement {
+    repositoriesMode = RepositoriesMode.PREFER_SETTINGS
+    repositories {
+        mavenCentral()
+    }
+}
+
+includeBuild('..')
+
+rootProject.name = 'ejemplo-observabilidad'
+
+include 'api-cotizaciones'
+include 'srv-procesos'
+include 'visor'

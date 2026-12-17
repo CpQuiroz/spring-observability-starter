@@ -1,0 +1,79 @@
+// Configuracion comun de los tres modulos del ejemplo.
+//
+// El ejemplo arranca en cualquier maquina con Java 21, sin credenciales ni repositorios
+// privados.
+
+plugins {
+    id 'org.springframework.boot' version '3.5.7' apply false
+    id 'io.spring.dependency-management' version '1.1.7' apply false
+}
+
+subprojects {
+    apply plugin: 'java'
+    apply plugin: 'org.springframework.boot'
+    apply plugin: 'io.spring.dependency-management'
+
+    group = 'io.github.cpquiroz.ejemplo'
+    version = '1.0.0-SNAPSHOT'
+
+    // Alinea OpenTelemetry con la version que espera el appender de logs del starter.
+    //
+    // El appender es un artefacto de instrumentacion atado a una version concreta del api de
+    // OpenTelemetry, y arrastra el api-incubator en su linea alpha. El BOM de Spring Boot
+    // gestiona el api y el sdk (1.49.0 en Boot 3.5.x) pero no el incubator, asi que sin este
+    // override conviven un incubator nuevo y un sdk viejo: el incubator declara metodos que
+    // el sdk no implementa y el proceso revienta con AbstractMethodError al emitir el primer
+    // log de error, en runtime.
+    ext['opentelemetry.version'] = '1.55.0'
+
+    java {
+        toolchain {
+            languageVersion = JavaLanguageVersion.of(21)
+        }
+    }
+
+    repositories {
+        mavenCentral()
+    }
+
+    dependencyManagement {
+        imports {
+            mavenBom "org.springframework.cloud:spring-cloud-dependencies:2025.0.3"
+        }
+    }
+
+    dependencies {
+        // El starter de observabilidad, resuelto contra el codigo fuente del repo padre
+        // gracias al includeBuild del settings.gradle.
+        implementation 'io.github.cpquiroz:platform-observability-starter:1.0.0-SNAPSHOT'
+
+        implementation 'org.springframework.boot:spring-boot-starter-web'
+        // Actuator aporta el ObservationRegistry: sin el, @ObservedProcess emite logs pero no
+        // produce metricas ni spans.
+        implementation 'org.springframework.boot:spring-boot-starter-actuator'
+    }
+
+    tasks.named('test') {
+        useJUnitPlatform()
+    }
+}
+
+// -----------------------------------------------------------------------------------------
+// Arranque de los tres servicios de una sola vez.
+// -----------------------------------------------------------------------------------------
+tasks.register('levantarEjemplo') {
+    group = 'ejemplo'
+    description = 'Levanta visor, srv-procesos y api-cotizaciones en paralelo. Abrir http://localhost:8090'
+    dependsOn ':visor:bootRun', ':srv-procesos:bootRun', ':api-cotizaciones:bootRun'
+    doFirst {
+        println ''
+        println '  Ejemplo de observabilidad'
+        println '  Visor:            http://localhost:8090'
+        println '  api-cotizaciones: http://localhost:8080'
+        println '  srv-procesos:     http://localhost:8081'
+        println ''
+        println '  Abre el visor en el navegador y dispara los escenarios desde ahi.'
+        println '  Ctrl+C para detener los tres servicios.'
+        println ''
+    }
+}

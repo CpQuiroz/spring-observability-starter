@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Fragmento reutilizable que registra el OpenTelemetryAppender de OpenTelemetry como appender
+    adicional del root logger. Manda los eventos de log por OTLP al collector configurado por
+    Spring Boot (management.otlp.logging.endpoint, etc).
+
+    Politica async: el appender NO se envuelve en AsyncAppender. El desacople asincrono lo hace
+    el BatchLogRecordProcessor del SDK OTel: el appender solo captura el evento y hace offer a
+    la queue interna del SDK; si la queue satura, el SDK descarta silenciosamente y el hilo de
+    negocio nunca bloquea por I/O del exporter. Un AsyncAppender encima seria doble buffer y,
+    peor, dejaria al appender invisible para OpenTelemetryAppender.install(), que solo recorre
+    los appenders colgados directamente de los loggers (verificado contra un Collector real:
+    con el wrapper, los logs jamas salian).
+
+    El appender es aditivo: coexiste con PLATAFORMA_CONSOLE_HUMANA. No hay duplicacion porque cada
+    appender apunta a un destino distinto (stdout vs collector OTLP).
+
+    Requiere que el consumer tenga en runtime:
+      - io.opentelemetry.instrumentation:opentelemetry-logback-appender-1.0 (viene con el starter)
+      - configuracion de Spring Boot para exportar logs a OTLP
+        (management.otlp.logging.endpoint, management.otlp.logging.export.enabled=true).
+
+    La conexion del appender con el SDK la hace OtlpLogbackAppenderAutoConfiguration del
+    starter invocando OpenTelemetryAppender.install(openTelemetry) al arrancar el contexto.
+    Sin esa llamada el appender queda dormido y no emite nada.
+-->
+<included>
+    <appender name="PLATAFORMA_OTLP" class="io.opentelemetry.instrumentation.logback.appender.v1_0.OpenTelemetryAppender">
+        <captureExperimentalAttributes>false</captureExperimentalAttributes>
+        <captureCodeAttributes>true</captureCodeAttributes>
+        <captureMdcAttributes>*</captureMdcAttributes>
+        <captureKeyValuePairAttributes>true</captureKeyValuePairAttributes>
+    </appender>
+</included>

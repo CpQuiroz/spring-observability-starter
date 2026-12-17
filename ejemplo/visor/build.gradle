@@ -1,0 +1,13 @@
+dependencies {
+    implementation 'org.springframework.boot:spring-boot-starter-thymeleaf'
+
+    // Clases Java del protocolo OTLP. El visor actua de Collector de juguete: recibe
+    // exactamente lo mismo que recibiria un OpenTelemetry Collector real, en protobuf.
+    implementation 'io.opentelemetry.proto:opentelemetry-proto:1.11.0-alpha'
+}
+
+// El visor no se instrumenta a si mismo: no tiene sentido que el observador aparezca en lo
+// observado, y ademas evita el bucle de exportarse telemetria a si mismo.
+configurations.configureEach {
+    exclude group: 'io.github.cpquiroz', module: 'platform-observability-starter'
+}

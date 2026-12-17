@@ -1,0 +1,144 @@
+name: sync-wiki
+
+# Sincroniza `docs/` al wiki de GitHub en cada push a `main`.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'docs/**'
+      - '.github/workflows/sync-wiki.yml'
+  workflow_dispatch: {}
+
+concurrency:
+  group: sync-wiki
+  cancel-in-progress: false
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout del repo
+        uses: actions/checkout@v7
+
+      - name: Construir wiki plana desde docs/
+        run: |
+          set -euo pipefail
+          mkdir -p .wiki-build
+
+          # Convierte "docs/conceptos/mdc-y-correlacion.md" en "Conceptos-Mdc-Y-Correlacion.md".
+          # Regla: la primera letra de cada segmento kebab-case pasa a mayuscula. Excepciones:
+          #   docs/README.md    -> Home.md         (convención GitHub Wiki para la landing)
+          #   docs/_Sidebar.md  -> _Sidebar.md     (convención GitHub Wiki para el sidebar custom)
+          #   docs/_Footer.md   -> _Footer.md      (idem, footer)
+          # Archivos que empiezan con "_" en docs/ raíz se copian sin transformar el nombre.
+          nombre_plano() {
+            local ruta="$1"                                          # docs/categoria/archivo.md
+            local rel="${ruta#docs/}"                                # categoria/archivo.md
+            if [ "$rel" = "README.md" ]; then
+              echo "Home.md"
+              return
+            fi
+            # Archivos reservados de GitHub Wiki en docs/ raíz: preservar nombre tal cual.
+            if [[ "$rel" == _* && "$rel" != */* ]]; then
+              echo "$rel"
+              return
+            fi
+            local slug="${rel%.md}"                                  # categoria/archivo
+            slug="${slug//\//-}"                                     # categoria-archivo
+            # Capitaliza cada palabra separada por guion
+            local out=""
+            local IFS='-'
+            for parte in $slug; do
+              local primera="${parte:0:1}"
+              local resto="${parte:1}"
+              out+="${primera^^}${resto}-"
+            done
+            echo "${out%-}.md"
+          }
+
+          declare -A MAPEO=()
+          while IFS= read -r -d '' md; do
+            plano="$(nombre_plano "$md")"
+            MAPEO["$md"]="$plano"
+          done < <(find docs -name '*.md' -print0)
+
+          # Reescribe los links de una pagina para apuntar al nombre plano equivalente.
+          # Considera links relativos con y sin `../` y opcionalmente con anchor `#...`.
+          reescribir_links() {
+            local origen="$1"
+            local destino="$2"
+            local origen_dir
+            origen_dir="$(dirname "$origen")"
+
+            python3 - "$origen" "$destino" "$origen_dir" <<'PY'
+          import os, re, sys
+          origen, destino, origen_dir = sys.argv[1], sys.argv[2], sys.argv[3]
+          mapeo = {}
+          for linea in os.environ.get('MAPEO_ENTRADAS', '').splitlines():
+              if not linea:
+                  continue
+              k, v = linea.split('||', 1)
+              mapeo[k] = v[:-3]  # sin .md
+
+          with open(origen, encoding='utf-8') as f:
+              texto = f.read()
+
+          # Links [texto](ruta.md#anchor) - ruta puede ser ../foo/bar.md o bar.md
+          patron = re.compile(r'(\]\()([^)\s]+\.md)(#[^)\s]*)?(\))')
+
+          def resolver(match):
+              prefijo, ruta, anchor, sufijo = match.group(1), match.group(2), match.group(3) or '', match.group(4)
+              # Ignorar URLs absolutas
+              if ruta.startswith('http://') or ruta.startswith('https://'):
+                  return match.group(0)
+              # Resolver ruta relativa al archivo origen
+              absoluta = os.path.normpath(os.path.join(origen_dir, ruta)).replace('\\', '/')
+              # README.md vive en el root del repo. Se mapea a URL absoluta al blob de main.
+              if absoluta == 'README.md':
+                  return f'{prefijo}https://github.com/{os.environ.get("GITHUB_REPOSITORY", "")}/blob/main/README.md{anchor}{sufijo}'
+              # Otros paths fuera de docs/ (hoy solo ejemplo/*) se linkean como URL
+              # absoluta al blob de main.
+              if absoluta and not absoluta.startswith('docs/'):
+                  return f'{prefijo}https://github.com/{os.environ.get("GITHUB_REPOSITORY", "")}/blob/main/{absoluta}{anchor}{sufijo}'
+              if absoluta not in mapeo:
+                  # Link a un archivo que no esta en el mapeo (por ejemplo un asset externo)
+                  return match.group(0)
+              return f'{prefijo}{mapeo[absoluta]}{anchor}{sufijo}'
+
+          nuevo = patron.sub(resolver, texto)
+
+          with open(destino, 'w', encoding='utf-8') as f:
+              f.write(nuevo)
+          PY
+          }
+
+          # Exportar mapeo como env var para el script Python
+          MAPEO_STR=""
+          for k in "${!MAPEO[@]}"; do
+            MAPEO_STR+="$k||${MAPEO[$k]}"$'\n'
+          done
+          export MAPEO_ENTRADAS="$MAPEO_STR"
+          export GITHUB_REPOSITORY="${{ github.repository }}"
+
+          # Copiar cada archivo al nombre plano con los links reescritos
+          for md in "${!MAPEO[@]}"; do
+            plano="${MAPEO[$md]}"
+            reescribir_links "$md" ".wiki-build/$plano"
+          done
+
+          # El sidebar vive en docs/_Sidebar.md y se copia tal cual (ver nombre_plano):
+          # se mantiene junto a la documentacion, no hardcodeado en este workflow.
+
+          echo "Archivos generados en .wiki-build/:"
+          ls -la .wiki-build/
+
+      - name: Push al wiki
+        uses: Andrew-Chen-Wang/github-wiki-action@v5
+        with:
+          path: .wiki-build/
+          token: ${{ secrets.GITHUB_TOKEN }}
+          commit-message: "Sync from docs/ @ ${{ github.sha }}"

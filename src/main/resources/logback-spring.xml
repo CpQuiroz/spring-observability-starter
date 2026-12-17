@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Configuracion Logback default del starter. Un consumer que no provee su propio
+    logback-spring.xml usa este automaticamente. Spring Boot detecta el archivo en el
+    classpath y lo aplica.
+
+    Politica de logging: los perfiles de Spring son ambientes, no feature-toggles.
+
+    | Perfil                  | Consola humana | OTLP |
+    | local                   | si, con color  | no   |
+    | dev / qa / prod (!local)| si             | si   |
+
+    - La consola humana es el respaldo forense para kubectl logs / podman logs y desarrollo.
+    - OTLP es el canal canonico de logs: OpenTelemetryAppender -> Collector -> Cloud Logging.
+    - Apagar la exportacion OTLP no requiere perfiles: usar las properties estandar de Boot
+      (management.otlp.logging.export.enabled=false, y equivalentes para tracing/metrics).
+
+    Un consumer con requisitos distintos (archivos, syslog) provee su propio
+    logback-spring.xml y opcionalmente incluye los fragmentos individuales via
+    include resource.
+-->
+<configuration>
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+
+    <springProfile name="local">
+        <include resource="logback-plataforma-consola-humana.xml"/>
+        <root level="INFO">
+            <appender-ref ref="PLATAFORMA_CONSOLE_HUMANA"/>
+        </root>
+    </springProfile>
+
+    <springProfile name="!local">
+        <include resource="logback-plataforma-consola-humana.xml"/>
+        <include resource="logback-plataforma-otlp.xml"/>
+        <root level="INFO">
+            <appender-ref ref="PLATAFORMA_CONSOLE_HUMANA"/>
+            <appender-ref ref="PLATAFORMA_OTLP"/>
+        </root>
+    </springProfile>
+</configuration>
